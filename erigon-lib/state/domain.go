@@ -2111,7 +2111,7 @@ func (dc *DomainContext) Prune(ctx context.Context, rwTx kv.RwTx, limit uint64, 
 			continue
 		}
 		if limit == 0 {
-			return nil
+			break
 		}
 		limit--
 

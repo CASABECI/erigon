@@ -1096,7 +1096,7 @@ func (hc *HistoryContext) Prune(ctx context.Context, rwTx kv.RwTx, txFrom, txTo,
 			break
 		}
 		if limit == 0 {
-			return nil
+			break
 		}
 		limit--
 

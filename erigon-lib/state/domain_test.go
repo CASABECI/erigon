@@ -1718,14 +1718,20 @@ func TestDomain_PruneProgress(t *testing.T) {
 	dc = d.MakeContext()
 	defer dc.Close()
 
-	ct, cancel := context.WithTimeout(context.Background(), time.Millisecond*1)
+	err = dc.Prune(context.Background(), rwTx, 1, time.NewTicker(time.Second))
+	require.NoError(t, err)
+	step, key, err := GetExecV3PruneProgress(rwTx, dc.d.keysTable)
+	require.NoError(t, err)
+	require.EqualValues(t, 0, step)
+
+	ct, cancel := context.WithTimeout(context.Background(), time.Nanosecond*1)
 	err = dc.Prune(ct, rwTx, math.MaxUint64, time.NewTicker(time.Second))
 	require.ErrorIs(t, err, context.DeadlineExceeded)
 	cancel()
 
-	step, key, err := GetExecV3PruneProgress(rwTx, dc.d.keysTable)
+	step, key, err = GetExecV3PruneProgress(rwTx, dc.d.keysTable)
 	require.NoError(t, err)
-	require.EqualValues(t, ^0, step)
+	require.NotEqualValues(t, 0, step)
 
 	keysCursor, err := rwTx.RwCursorDupSort(dc.d.keysTable)
 	require.NoError(t, err)
