@@ -576,6 +576,22 @@ func (ii *InvertedIndex) closeWhatNotInList(fNames []string) {
 	}
 }
 
+// LastStepInDB - return the latest available step in db (at-least 1 value in such step)
+func (ii *InvertedIndex) LastStepInDB(tx kv.Tx) (lstInDb uint64, ok bool) {
+	lstIdx, _ := kv.LastKey(tx, ii.indexKeysTable)
+	if len(lstIdx) == 0 {
+		return 0, false
+	}
+	return binary.BigEndian.Uint64(lstIdx) / ii.aggregationStep, true
+}
+func (ii *InvertedIndex) FirstStepInDB(tx kv.Tx) (lstInDb uint64) {
+	lstIdx, _ := kv.FirstKey(tx, ii.indexKeysTable)
+	if len(lstIdx) == 0 {
+		return 0
+	}
+	return binary.BigEndian.Uint64(lstIdx) / ii.aggregationStep
+}
+
 func (ii *InvertedIndex) Close() {
 	ii.warmLocalityIdx.Close()
 	ii.coldLocalityIdx.Close()

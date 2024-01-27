@@ -404,12 +404,12 @@ func (d *Domain) kvBtFilePath(fromStep, toStep uint64) string {
 }
 
 // LastStepInDB - return the latest available step in db (at-least 1 value in such step)
-func (d *Domain) LastStepInDB(tx kv.Tx) (lstInDb uint64) {
+func (d *Domain) LastStepInDB(tx kv.Tx) (lstInDb uint64, ok bool) {
 	lstIdx, _ := kv.LastKey(tx, d.History.indexKeysTable)
 	if len(lstIdx) == 0 {
-		return 0
+		return 0, false
 	}
-	return binary.BigEndian.Uint64(lstIdx) / d.aggregationStep
+	return binary.BigEndian.Uint64(lstIdx) / d.aggregationStep, true
 }
 func (d *Domain) FirstStepInDB(tx kv.Tx) (lstInDb uint64) {
 	lstIdx, _ := kv.FirstKey(tx, d.History.indexKeysTable)
