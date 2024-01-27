@@ -2053,16 +2053,20 @@ func (dc *DomainContext) DomainRangeLatest(roTx kv.Tx, fromKey, toKey []byte, li
 	return fit, nil
 }
 
-func (dc *DomainContext) CanPrune(tx kv.Tx) bool {
-	return dc.hc.ic.CanPruneFrom(tx) < dc.maxTxNumInDomainFiles(false)
+func (dc *DomainContext) CanPrune(tx kv.Tx, step uint64) bool {
+	lastStep, ok := dc.d.LastStepInDB(tx)
+	if !ok {
+		return false
+	}
+	return lastStep > step
 }
 
 // history prunes keys in range [txFrom; txTo), domain prunes any records with rStep <= step.
 // In case of context cancellation pruning stops and returns error, but simply could be started again straight away.
-func (dc *DomainContext) Prune(ctx context.Context, rwTx kv.RwTx, step, txFrom, txTo, limit uint64, logEvery *time.Ticker) error {
-	if !dc.CanPrune(rwTx) {
-		return nil
-	}
+func (dc *DomainContext) Prune(ctx context.Context, rwTx kv.RwTx, limit uint64, logEvery *time.Ticker) error {
+	step := dc.maxTxNumInDomainFiles(false) / dc.d.aggregationStep
+	txTo := (step + 1) * dc.d.aggregationStep
+	txFrom := uint64(0)
 
 	st := time.Now()
 	mxPruneInProgress.Inc()

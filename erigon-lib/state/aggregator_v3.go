@@ -863,32 +863,37 @@ func (ac *AggregatorV3Context) Prune(ctx context.Context, tx kv.RwTx) error {
 	}
 	defer mxPruneTookAgg.ObserveDuration(time.Now())
 
-	step, limit := ac.a.aggregatedStep.Load(), uint64(math2.MaxUint64)
-	txTo := (step + 1) * ac.a.aggregationStep
-	var txFrom uint64
+	limit := uint64(math2.MaxUint64)
 
 	logEvery := time.NewTicker(30 * time.Second)
 	defer logEvery.Stop()
-	ac.a.logger.Info("aggregator prune", "step", step,
-		"range", fmt.Sprintf("[%d,%d)", txFrom, txTo), /*"limit", limit,
-		"stepsLimit", limit/ac.a.aggregationStep,*/"stepsRangeInDB", ac.a.StepsRangeInDBAsStr(tx))
+	ac.a.logger.Info("aggregator prune", "stepsRangeInDB", ac.a.StepsRangeInDBAsStr(tx))
 
-	for _, d := range ac.d {
-		if err := d.Prune(ctx, tx, step, txFrom, txTo, limit, logEvery); err != nil {
+	for _, dc := range ac.d {
+		if dc == nil {
+			continue
+		}
+		step := dc.maxTxNumInDomainFiles(false) / dc.d.aggregationStep
+		if !dc.CanPrune(tx, step) {
+			return nil
+		}
+		if err := dc.Prune(ctx, tx, limit, logEvery); err != nil {
 			return err
 		}
 	}
-	if err := ac.logAddrs.Prune(ctx, tx, txFrom, txTo, limit, logEvery, false); err != nil {
-		return err
-	}
-	if err := ac.logTopics.Prune(ctx, tx, txFrom, txTo, limit, logEvery, false); err != nil {
-		return err
-	}
-	if err := ac.tracesFrom.Prune(ctx, tx, txFrom, txTo, limit, logEvery, false); err != nil {
-		return err
-	}
-	if err := ac.tracesTo.Prune(ctx, tx, txFrom, txTo, limit, logEvery, false); err != nil {
-		return err
+
+	for _, ic := range []*InvertedIndexContext{ac.logAddrs, ac.logTopics, ac.tracesFrom, ac.tracesTo} {
+		if ic == nil {
+			continue
+		}
+		step := ic.maxTxNumInFiles(false) / ic.ii.aggregationStep
+		txTo := (step + 1) * ic.ii.aggregationStep
+		if !ic.CanPrune(tx, step) {
+			return nil
+		}
+		if err := ic.Prune(ctx, tx, 0, txTo, limit, logEvery, false); err != nil {
+			return err
+		}
 	}
 	return nil
 }
